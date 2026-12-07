@@ -34,7 +34,7 @@ pub const Canvas = struct {
 
     pub fn deinit(self: *Canvas) void {
         self.log.norm("Cleaning up IRIS SCENE", .{});
-        .self.allocator.free(self.framebuffer);
+        self.allocator.free(self.framebuffer);
     }
 
     /// Gives you pointer to the framebuffer
@@ -53,17 +53,14 @@ pub const Canvas = struct {
     }
 
     /// Save the current Canvas frame to an image
-    pub fn saveFrame(self: *Canvas, name: []const u8) !void {
+    pub fn saveFrame(self: *Canvas, io: std.Io, name: []const u8) !void {
         const bmpCan = try bmp.BmpCanvas.init(self.allocator, name, self.width, self.height);
 
         defer bmpCan.deinit(self.allocator);
 
         @memcpy(bmpCan.getBuffer(), self.getFrameBuffer());
 
-        var threaded_io = std.Io.Threaded.init(self.allocator, .{});
-        defer threaded_io.deinit();
-
-        try bmp.saveBmp(threaded_io.io(), bmpCan);
+        try bmp.saveBmp(io, bmpCan);
 
         self.log.info("Saving rendered frame to {s}", .{name});
     }

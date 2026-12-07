@@ -4,15 +4,17 @@
 const std = @import("std");
 
 pub const canvas = @import("canvas.zig");
-pub const ray = @import("ray.zig");
+pub const transport = @import("IRIS_TRANSPORT");
 
 const descriptors = @import("IRIS_DESC");
 const accel = @import("IRIS_ACCEL");
 const utils = @import("IRIS_UTILS");
 
-const Ray = ray.Ray;
-const Light = ray.Light;
-const Camera = ray.Camera;
+const Ray = transport.ray.Ray;
+const Light = transport.ray.Light;
+const Camera = transport.ray.Camera;
+const Renderer = transport.renderer.Renderer;
+const RenderContext = transport.renderer.RenderContext;
 const Log = utils.log.LOG;
 
 pub const Scene = struct {
@@ -20,6 +22,7 @@ pub const Scene = struct {
     // world: undefined,
     camera: Camera,
     lights: []Light,
+    renderer: Renderer,
     log: Log,
 
     /// Initilize an IRIS Scene
@@ -28,7 +31,7 @@ pub const Scene = struct {
             .allocator = alloc,
             .lights = undefined,
             .camera = undefined,
-            // .world = undefined,
+            .renderer = undefined,
             .log = log,
         };
     }
@@ -38,5 +41,11 @@ pub const Scene = struct {
         self.camera = cam.*;
         self.log.info("Setting up World and IRIS CAMERA {any}", .{self.camera});
         return self;
+    }
+
+    /// Attach a renderer (Deterministic or Stochastic) to this scene
+    pub fn setRenderer(self: *Scene, renderer: Renderer) void {
+        self.renderer = renderer;
+        self.log.info("Renderer attached to scene", .{});
     }
 };

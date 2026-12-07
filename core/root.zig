@@ -6,50 +6,13 @@ const iris = @import("IRIS");
 const scene = iris.scene;
 const utils = iris.utils;
 const math = utils.math;
+const transport = iris.transport;
 
 const IRIS = iris.IRIS;
-const Camera = scene.ray.Camera;
+const Camera = transport.ray.Camera;
 const Color = utils.color.Color;
 
-const Shape = struct {
-    ptr: *anyopaque,
-    vtable: *const VTable,
-
-    pub const VTable = struct {
-        area: *const fn (self: *anyopaque) []const u8,
-    };
-
-    pub fn area(self: *const Shape) []const u8 {
-        return self.vtable.area(self.ptr);
-    }
-};
-
-const Circle = struct {
-    pub fn area(ctx: *anyopaque) []const u8 {
-        const self: *Circle = @ptrCast(@alignCast(ctx));
-        _ = self;
-        return "Circle area";
-    }
-
-    pub fn interface(self: *Circle) Shape {
-        return .{
-            .ptr = self,
-            .vtable = &VTable,
-        };
-    }
-
-    const VTable = Shape.VTable{
-        .area = area,
-    };
-};
-
 pub fn main(init: std.process.Init) !void {
-    var circle = Circle{};
-
-    const shape = circle.interface();
-
-    std.debug.print("{s}\n", .{shape.area()});
-
     const alloc = std.heap.page_allocator;
     var iris_pbr = try IRIS.init(init.io, alloc, "alpha scene");
     defer iris_pbr.deinit();
@@ -83,5 +46,5 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    _ = try canvas.saveFrame("test.bmp");
+    _ = try canvas.saveFrame(init.io, "test.bmp");
 }

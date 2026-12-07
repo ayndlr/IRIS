@@ -1,7 +1,5 @@
 //! core/iris.zig
 //! IRIS RENDER is a deterministic, physically-based light simulator written in Zig.
-//!
-//! **The HEUR Philosophy (Hybrid Extreme Ultra Realism):**
 //! Unlike probabilistic Monte Carlo renderers (e.g., Cycles, Arnold) that rely on
 //! random sampling and statistical averaging, IRIS uses pure linear algebra to trace
 //! the exact paths of light. Rays reflect and refract at exact deterministic angles,
@@ -26,11 +24,20 @@ pub const scene = @import("IRIS_SCENE");
 pub const utils = @import("IRIS_UTILS");
 pub const accel = @import("IRIS_ACCEL");
 pub const desc = @import("IRIS_DESC");
+pub const transport = @import("IRIS_TRANSPORT");
 
 const Canvas = scene.canvas.Canvas;
 const Scene = scene.Scene;
 const Camera = scene.ray.Camera;
 const Log = utils.log.LOG;
+
+const DeterministicRenderer = transport.renderer.DeterministicRenderer;
+const StochasticRenderer = transport.renderer.StochasticRenderer;
+
+pub const RenderMode = enum {
+    deterministic,
+    stochastic,
+};
 
 /// IRIS PBR.
 /// Helps set up IRIS SCENE `(Canvas,Camera,Scene)`, IRIS Pipeline and render a pbr scene
@@ -40,6 +47,10 @@ pub const IRIS = struct {
     canvas: Canvas,
     scene: Scene,
     log: Log,
+
+    // Renderer instances (both live here, user picks at runtime)
+    det_renderer: DeterministicRenderer,
+    sto_renderer: StochasticRenderer,
 
     /// Init the IRIS Render
     pub fn init(io: std.Io, alloc: std.mem.Allocator, scene_name: []const u8) !IRIS {
@@ -52,12 +63,15 @@ pub const IRIS = struct {
             .canvas = undefined,
             .scene = undefined,
             .log = logger,
+            .det_renderer = .{},
+            .sto_renderer = .{},
         };
     }
 
     // Deinitilize IRIS.
     pub fn deinit(self: *IRIS) void {
         self.log.norm("Shutting down IRIS", .{});
+        self.canvas.deinit();
         self.log.deinit();
     }
 
@@ -98,5 +112,13 @@ pub const IRIS = struct {
         return self.scene;
     }
 
-    pub fn render() void {}
+    /// Pick the renderer mode for this scene
+    pub fn setRenderMode(self: *IRIS, mode: RenderMode) void {
+        const renderer = switch (mode) {
+            .deterministic => self.det_renderer.interface(),
+            .stochastic => self.sto_renderer.interface(),
+        };
+        self.scene.setRenderer(renderer);
+        self.log.info("Render mode set to {s}", .{@tagName(mode)});
+    }
 };

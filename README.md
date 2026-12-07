@@ -27,11 +27,11 @@ What's Already Achieved
 - [x] Ray System: Scalar energy rays, differentiated from colored light rays.
 - [x] Scene Stub: Scene struct with camera and light list.
 - [x] VTable Architecture: Runtime polymorphism for SDF, Triangle, and Particle primitives.
-- [x] Descriptor Stubs: Initial IRD (IRIS Scene Descriptor) schema.
+- [x] Descriptor Stubs: Initial ISD (IRIS Scene Descriptor) schema.
 
 What's Next (Milestone 1 — Core Renderer)
 
-- [ ] Triangle & SDF Intersection: Implement "hit()" with the Projective Ray Tracing (PRT) algorithm.
+- [ ] Triangle & SDF Intersection: Implement "hit()" with the Ray Tracing (PRT) algorithm.
 - [ ] Render Loop: Ray generation, hit detection, and energy attenuation in Zig.
 - [ ] Material System: Unified struct with roughness, metallic, dielectric, and volume absorption.
 - [ ] Light System: Point lights, directional lights, and shadow rays.
@@ -55,8 +55,10 @@ Later Milestones (Ordered by Priority)
 «Note: IRIS is currently in the architecture phase. Binaries and usable builds will be released in the first milestone.»
 
 ##### Clone the repository
+```bash
 git clone https://github.com/ayndlr/IRIS.git
 cd IRIS
+```
 
 #####  Build the Zig executable
 ```bash
@@ -93,7 +95,9 @@ However, the community can still help in meaningful ways:
   - Accelerate the roadmap and ship usable builds faster.
   - Keep the engine independent and community-driven.
 
-Support options (Patreon, GitHub Sponsors) will be available soon. Every contribution, no matter how small, fuels the engine.
+Support options:  Support are received through Patreon at the main time
+
+[Support IRIS](https://patreon.com/ayndlr)
 
 ---
 
