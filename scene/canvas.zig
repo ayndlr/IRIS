@@ -17,10 +17,12 @@ pub const Canvas = struct {
     width: usize,
     height: usize,
     allocator: std.mem.Allocator,
-    log: Log,
+    log: *Log,
     pub const stride = 4; //RGBA8.
 
-    pub fn init(alloc: std.mem.Allocator, width: usize, height: usize, log: Log) !Canvas {
+    /// Initialize Canvas
+    pub fn init(alloc: std.mem.Allocator, width: usize, height: usize, log: *Log) !Canvas {
+        log.norm("Setting up canvas tools", .{});
         const fb = try alloc.alloc(u8, width * height * stride);
         @memset(fb, 0);
         return .{
@@ -32,8 +34,9 @@ pub const Canvas = struct {
         };
     }
 
+    /// Cleanup Canvas Components
     pub fn deinit(self: *Canvas) void {
-        self.log.norm("Cleaning up IRIS SCENE", .{});
+        self.log.norm("Cleaning up canvas", .{});
         self.allocator.free(self.framebuffer);
     }
 
@@ -54,15 +57,13 @@ pub const Canvas = struct {
 
     /// Save the current Canvas frame to an image
     pub fn saveFrame(self: *Canvas, io: std.Io, name: []const u8) !void {
-        const bmpCan = try bmp.BmpCanvas.init(self.allocator, name, self.width, self.height);
+        try bmp.saveRgbaBuffer(io, name, self.width, self.height, self.framebuffer);
 
-        defer bmpCan.deinit(self.allocator);
+        const cwd = std.Io.Dir.cwd();
+        var path_buf: [std.fs.max_path_bytes]u8 = undefined;
+        const len = try cwd.realPathFile(io, ".", &path_buf);
 
-        @memcpy(bmpCan.getBuffer(), self.getFrameBuffer());
-
-        try bmp.saveBmp(io, bmpCan);
-
-        self.log.info("Saving rendered frame to {s}", .{name});
+        self.log.info("Saving rendered frame to {s}/{s}", .{ path_buf[0..len], name });
     }
 };
 

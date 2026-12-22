@@ -1,7 +1,7 @@
 //! descriptors/geometry.zig
 //! IRIS GEOMETRY.
 //! IRIS PRIMATIVE for representing object in a scene. `Triangle` enables solid rendering and `Particle` enables Liqiuid and Gas Rendering.
-
+const std = @import("std");
 const utils = @import("IRIS_UTILS");
 const math = utils.math;
 
@@ -9,8 +9,7 @@ const Vec3 = math.Vec3;
 const Ray = @import("IRIS_TRANSPORT").ray.Ray;
 
 pub const HitObject = struct {
-    tmin: f32,
-    tmax: f32,
+    t: f32,
     hit: bool,
     point: Vec3 = undefined,
     normal: Vec3 = undefined,
@@ -19,15 +18,15 @@ pub const HitObject = struct {
 
 // The unified VTable for all shapes
 const VTable = struct {
-    hit: *const fn (ctx: *anyopaque, ray: Ray, tmin: f32, tmax: f32) ?HitObject,
+    hit: *const fn (ctx: *anyopaque, ray: Ray) ?HitObject,
 };
 
 pub const Shape = struct {
     ptr: *anyopaque,
     vtable: *const VTable,
 
-    pub fn hit(self: *Shape, ray: Ray, tmin: f32, tmax: f32) ?HitObject {
-        return self.vtable.hit(self.ptr, ray, tmin, tmax);
+    pub fn hit(self: *Shape, ray: Ray) ?HitObject {
+        return self.vtable.hit(self.ptr, ray);
     }
 };
 
@@ -38,7 +37,7 @@ pub const Triangle = struct {
     v2: Vec3,
     material_idx: u32 = 0,
 
-    pub fn hitImpl(ctx: *anyopaque, ray: Ray, tmin: f32, tmax: f32) ?HitObject {
+    pub fn hitImpl(ctx: *anyopaque, ray: Ray) ?HitObject {
         const self: *Triangle = @ptrCast(@alignCast(ctx));
 
         const edge1 = self.v1.sub(self.v0);
@@ -61,13 +60,12 @@ pub const Triangle = struct {
         if (v < 0.0 or u + v > 1.0) return null;
 
         const t = f * edge2.dot(q);
-        if (t < tmin or t > tmax) return null;
+        if (t <= 0.0) return null;
 
         const normal = edge1.cross(edge2).normalize();
 
         return HitObject{
-            .tmin = t,
-            .tmax = t,
+            .t = t,
             .hit = true,
             .point = ray.origin.add(ray.direction.scale(t)),
             .normal = normal,
@@ -91,7 +89,7 @@ pub const BarycentricTriangle = struct {
     v2: Vec3,
     material_idx: u32 = 0,
 
-    pub fn hitImpl(ctx: *anyopaque, ray: Ray, tmin: f32, tmax: f32) ?HitObject {
+    pub fn hitImpl(ctx: *anyopaque, ray: Ray) ?HitObject {
         const self: *BarycentricTriangle = @ptrCast(@alignCast(ctx));
 
         const e1 = self.v1.sub(self.v0);
@@ -111,13 +109,12 @@ pub const BarycentricTriangle = struct {
         if (v < 0.0 or u + v > 1.0) return null;
 
         const t = e2.dot(q) * inv_det;
-        if (t < tmin or t > tmax) return null;
+        if (t <= 0.0) return null;
 
         const normal = e1.cross(e2).normalize();
 
         return HitObject{
-            .tmin = t,
-            .tmax = t,
+            .t = t,
             .hit = true,
             .point = ray.origin.add(ray.direction.scale(t)),
             .normal = normal,
@@ -138,7 +135,7 @@ pub const WatertightTriangle = struct {
     v2: Vec3,
     material_idx: u32 = 0,
 
-    pub fn hitImpl(ctx: *anyopaque, ray: Ray, tmin: f32, tmax: f32) ?HitObject {
+    pub fn hitImpl(ctx: *anyopaque, ray: Ray) ?HitObject {
         const self: *WatertightTriangle = @ptrCast(@alignCast(ctx));
 
         const e1 = self.v1.sub(self.v0);
@@ -162,13 +159,12 @@ pub const WatertightTriangle = struct {
         if (v < -EPSILON or u + v > 1.0 + EPSILON) return null;
 
         const t = e2.dot(qvec) * inv_det;
-        if (t < tmin or t > tmax) return null;
+        if (t <= 0.0) return null;
 
         const normal = e1.cross(e2).normalize();
 
         return HitObject{
-            .tmin = t,
-            .tmax = t,
+            .t = t,
             .hit = true,
             .point = ray.origin.add(ray.direction.scale(t)),
             .normal = normal,
@@ -212,11 +208,11 @@ pub const SDF = struct {
     sdfs: []SDFType,
     material_idx: u32 = 0,
 
-    pub fn hitImpl(ctx: *anyopaque, ray: Ray, tmin: f32, tmax: f32) ?HitObject {
+    pub fn hitImpl(ctx: *anyopaque, ray: Ray) ?HitObject {
         const self: *SDF = @ptrCast(@alignCast(ctx));
 
         var closest_hit: ?HitObject = null;
-        var closest_t = tmax;
+        var closest_t: f32 = std.math.inf(f32);
 
         for (self.sdfs) |sdf| {
             switch (sdf) {
@@ -229,12 +225,11 @@ pub const SDF = struct {
 
                     if (discriminant > 0) {
                         const t = (-b - @sqrt(discriminant)) / (2.0 * a);
-                        if (t > tmin and t < closest_t) {
+                        if (t > 0.0 and t < closest_t) {
                             closest_t = t;
                             const p = ray.origin.add(ray.direction.scale(t));
                             closest_hit = HitObject{
-                                .tmin = t,
-                                .tmax = t,
+                                .t = t,
                                 .hit = true,
                                 .point = p,
                                 .normal = p.sub(s.center).normalize(),
@@ -245,7 +240,6 @@ pub const SDF = struct {
                 },
                 .box => |b| {
                     _ = b;
-                    // _ = ray;
                 },
             }
         }

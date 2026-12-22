@@ -25,7 +25,7 @@ pub const LOG = struct {
     /// Initialize the LOG and create a log file
     pub fn init(io: std.Io, alloc: std.mem.Allocator, name: []const u8, verbosity: u8) !LOG {
         var buf: [256]u8 = undefined;
-        const path = try std.fmt.bufPrint(&buf, "{s}-log.txt", .{name});
+        const path = try std.mem.print(&buf, "{s}-log.txt", .{name});
 
         // Create the file using std.Io.Dir
         const dir = std.Io.Dir.cwd();
@@ -58,21 +58,17 @@ pub const LOG = struct {
             .Normative => "NORM",
             .Infomative => "INFO",
             .Warning => "WARN",
-            .Error => "ERR ",
+            .Error => "ERR",
             .Critical => "CRIT",
         };
 
-        const message = std.fmt.allocPrint(
-            self.allocator,
-            "[{s}] " ++ fmt ++ "\n",
-            .{type_str} ++ args,
-        ) catch |e| {
+        var buf: [2048]u8 = undefined;
+        const msg = std.mem.print(&buf, "[{s}] " ++ fmt ++ "\n", .{type_str} ++ args) catch |e| {
             std.debug.print("LOG FORMAT FAILURE: {any}\n", .{e});
             return;
         };
-        defer self.allocator.free(message);
 
-        self.file.writeStreamingAll(self.io, message) catch |e| {
+        self.file.writeStreamingAll(self.io, msg) catch |e| {
             std.debug.print("LOG WRITE FAILURE: {any}\n", .{e});
             return;
         };

@@ -87,6 +87,7 @@ pub fn build(b: *std.Build) void {
         // Iris Executable
         const iris_exe = b.addExecutable(.{
             .name = "IRIS",
+            .use_llvm = true,
             .root_module = b.createModule(.{
                 .root_source_file = b.path("core/root.zig"),
                 .imports = &.{

@@ -85,7 +85,7 @@ pub const Camera = struct {
         const pixel_point = self.origin.add(self.forward).add(self.right.scale(x * half_width)).add(self.true_up.scale(y * half_height));
 
         // 4. The direction is from the camera origin to the pixel point
-        const direction = (pixel_point - self.origin).normalize();
+        const direction = pixel_point.sub(self.origin).normalize();
 
         return Ray.init(self.origin, direction);
     }

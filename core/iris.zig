@@ -31,66 +31,58 @@ const Scene = scene.Scene;
 const Camera = scene.ray.Camera;
 const Log = utils.log.LOG;
 
-const DeterministicRenderer = transport.renderer.DeterministicRenderer;
-const StochasticRenderer = transport.renderer.StochasticRenderer;
-
-pub const RenderMode = enum {
-    deterministic,
-    stochastic,
-};
-
 /// IRIS PBR.
 /// Helps set up IRIS SCENE `(Canvas,Camera,Scene)`, IRIS Pipeline and render a pbr scene
 pub const IRIS = struct {
     io: std.Io,
     alloc: std.mem.Allocator,
-    canvas: Canvas,
-    scene: Scene,
+    canvas: ?Canvas,
+    scene: ?Scene,
     log: Log,
-
-    // Renderer instances (both live here, user picks at runtime)
-    det_renderer: DeterministicRenderer,
-    sto_renderer: StochasticRenderer,
 
     /// Init the IRIS Render
     pub fn init(io: std.Io, alloc: std.mem.Allocator, scene_name: []const u8) !IRIS {
-        var logger = try utils.log.LOG.init(io, alloc, scene_name, 3); // 3 = Verbose
-        logger.norm("IRIS initialized for scene: {s}", .{scene_name});
+        var logger = try Log.init(io, alloc, scene_name, 3); // 3 = Verbose
+        logger.info("Preparing IRIS", .{});
+        logger.info("Setting up IRIS for scene: {s}", .{scene_name});
 
         return .{
             .io = io,
             .alloc = alloc,
-            .canvas = undefined,
-            .scene = undefined,
+            .canvas = null,
+            .scene = null,
             .log = logger,
-            .det_renderer = .{},
-            .sto_renderer = .{},
         };
     }
 
     // Deinitilize IRIS.
     pub fn deinit(self: *IRIS) void {
-        self.log.norm("Shutting down IRIS", .{});
-        self.canvas.deinit();
+        self.log.norm("Cleaning up IRIS", .{});
+        if (self.canvas) |*c| c.deinit();
+        self.log.info("Shutting down. from IRIS. Rendered with Love :)", .{});
         self.log.deinit();
     }
 
     /// Helps set up an IRIS Canvas.
-    /// Note IRIS RENDER should be initilized first
+    /// Note IRIS RENDER should be initialized first
     pub fn setCanvas(self: *IRIS, width: usize, height: usize) !*Canvas {
-        self.log.info("Allocating canvas {d}x{d}", .{ width, height });
-        self.canvas = try Canvas.init(self.alloc, width, height, self.log);
-        self.log.info("Canvas allocated successfully", .{});
-        return &self.canvas;
+        self.log.info("Preparing canvas with resolution {d}x{d}", .{ width, height });
+        self.canvas = Canvas.init(self.alloc, width, height, &self.log) catch |e| {
+            self.log.crit("Error Unable to Prepare Canvas with error {any}", .{e});
+            return e;
+        };
+        self.log.info("Finished Setting up canvas", .{});
+
+        return &self.canvas.?;
     }
 
     /// Return a pointer to canvas.
     /// Note setup canvas before using these method
     pub fn getCanvas(self: *IRIS) *Canvas {
-        return &self.canvas;
+        return &self.canvas.?;
     }
     /// Get the Canvas Resolution `(width,height)` and return a struct
-    pub fn getCanvasResolution(self: IRIS) [2]usize {
+    pub fn getCanvasResolution(self: *IRIS) [2]usize {
         const can = self.getCanvas();
         const dim: [2]usize = .{ can.width, can.height };
         return dim;
@@ -98,27 +90,27 @@ pub const IRIS = struct {
 
     /// Initialize IRIS Scene
     pub fn initScene(self: *IRIS) *Scene {
-        self.log.info("IRIS SCENE Initilized", .{});
-        self.scene = Scene.init(self.alloc, self.log);
-        return &self.scene;
+        self.log.info("Preparing a scene for IRIS", .{});
+        self.scene = Scene.init(self.alloc, &self.log);
+        return &self.scene.?;
     }
 
     pub fn setScene(self: *IRIS, cam: *const Camera) *Scene {
-        return self.scene.setScene(cam);
+        return self.scene.?.setScene(cam);
     }
 
     /// Return the scene
     pub fn getScene(self: *IRIS) *Scene {
-        return self.scene;
+        return self.scene.?;
     }
 
-    /// Pick the renderer mode for this scene
-    pub fn setRenderMode(self: *IRIS, mode: RenderMode) void {
-        const renderer = switch (mode) {
-            .deterministic => self.det_renderer.interface(),
-            .stochastic => self.sto_renderer.interface(),
-        };
-        self.scene.setRenderer(renderer);
-        self.log.info("Render mode set to {s}", .{@tagName(mode)});
+    // Pick the renderer mode for this scene
+    // pub fn setRenderMode(self: *IRIS) void {}
+
+    /// Render scene
+    pub fn render(
+        self: *IRIS,
+    ) void {
+        self.scene.?.render(&self.canvas.?);
     }
 };
